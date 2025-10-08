@@ -8,8 +8,8 @@ Below are the TODOs and hints you need to complete.
 
 #### 1. **create_hero** (`move/sources/hero.move`)
 
-```move
-public fun create_hero(name: String, image_url: String, power: u64, ctx: &mut TxContext) {
+```move 
+ //public fun create_hero(name: String, image_url: String, power: u64, ctx: &mut TxContext) 
     
     // TODO: Create a new Hero struct with the given parameters
         // Hints:
@@ -20,13 +20,34 @@ public fun create_hero(name: String, image_url: String, power: u64, ctx: &mut Tx
         // Hints:
         // Use ctx.epoch_timestamp_ms() for timestamp
     //TODO: Use transfer::freeze_object() to make metadata immutable
-}
-```
+
+  public entry fun create_hero(name: String, image_url: String, power: u64, ctx: &mut TxContext )
+   {
+
+  let hero: Hero {
+    id: object:: new(ctx),
+    name,
+    image_url,
+    power 
+  };
+  
+
+  transfer::public_transfer(hero, ctx.sender()); {
+
+  let hero_metadata = HeroMetadata {
+  id: object:: new(ctx),
+  timestamp: ctx.epoch_timestamp_ms()
+  };
+
+  transfer::freeze_object(metadata);
+
+  };
+  }
+  
 
 #### 3. **create_arena** (`move/sources/arena.move`)
 
 ```move
-public fun create_arena(hero: Hero, ctx: &mut TxContext) {
 
     // TODO: Create an arena object
         // Hints:
@@ -35,13 +56,28 @@ public fun create_arena(hero: Hero, ctx: &mut TxContext) {
         // Set owner to ctx.sender()
     // TODO: Emit ArenaCreated event with arena ID and timestamp (Don't forget to use ctx.epoch_timestamp_ms(), object::id(&arena))
     // TODO: Use transfer::share_object() to make it publicly tradeable
-}
-```
 
-#### 4. **battle** (`move/sources/arena.move`)
+
+  public fun create_arena(hero: Hero, ctx: &mut TxContext)
+   {
+    let arena= Arena {
+    id: object::new(ctx),
+    warrior: hero,
+    owner: sender(),
+  };
+    event::emit(ArenaCreated {
+    arena_id: object:: id(&arena),
+    created_at: ctx.epoch_timestamp_ms(),
+ });
+ transfer::share_object(arena);
+
+}
+
+
+```#### 4. **battle** (`move/sources/arena.move`)```
 
 ```move
-public fun battle(hero: Hero, arena: Arena, ctx: &mut TxContext) {
+//public fun battle(hero: Hero, arena: Arena, ctx: &mut TxContext) {
     
     // TODO: Implement battle logic
         // Hints:
@@ -54,26 +90,57 @@ public fun battle(hero: Hero, arena: Arena, ctx: &mut TxContext) {
         // Hints:  
         // You have to emit this inside of the if else statements
     // TODO: Delete the battle place ID 
+
+public fun battle(hero: Hero, arena: Arena, ctx: &mut TxContext) {
+
+
+  let Arena { id, warrior, owner } = arena;
+  if (hero.hero_power() > warrior.hero_power()) {
+  transfer::public_transfer(hero, ctx.sender());
+
+   transfer::transfer(warrior, ctx.sender());
+   
+     event::emit(BattlePlaceCompleted {
+            winner_id: object::id(&hero),
+            loser_id: object::id(&warrior),
+ });
+} else {
+  transfer::transfer(hero, owner);
+  transfer::transfer(warrior, owner);
+
+  event::emit BattlePlaceCompleted {
+     winner_id: object::id(&warrior),
+    loser_id: object::id(&hero),
+        };
+    }
+
+    object::delete(id);
 }
-```
+
 
 #### 2. **init** (`move/sources/marketplace.move`)
 
 ```move
-fun init(ctx: &mut TxContext) {
+//fun init(ctx: &mut TxContext) {
 
     // NOTE: The init function runs once when the module is published
     // TODO: Initialize the module by creating AdminCap
         // Hints:
         // Create AdminCap id with object::new(ctx)
     // TODO: Transfer it to the module publisher (ctx.sender()) using transfer::public_transfer() function
-}
-```
+    
+    fun init(ctx: &mut TxContext) {
+    let admin_cap =AdminCap { id: object::new(ctx) };
+    transfer::public_transfer(admin_cap, ctx.sender());
+    }
+
+
+  
 
 #### 5. **list_hero** (`move/sources/marketplace.move`)
 
 ```move
-public fun list_hero(nft: Hero, price: u64, ctx: &mut TxContext) {
+// public fun list_hero(nft: Hero, price: u64, ctx: &mut TxContext) {
 
     // TODO: Create a list_hero object for marketplace
         // Hints:
@@ -81,13 +148,30 @@ public fun list_hero(nft: Hero, price: u64, ctx: &mut TxContext) {
         // - Set nft, price, and seller (ctx.sender()) fields
     // TODO: Emit HeroListed event with listing details (Don't forget to use object::id(&list_hero) )
     // TODO: Use transfer::share_object() to make it publicly tradeable
-}
-```
+
+    public fun list_hero(nft: Hero, price: u64, ctx: &mut TxContext){
+    let list_hero = ListHero {
+    id: object::new(ctx),
+    nft,
+    price,
+    seller: ctx.sender()};
+
+    emit HeroListed {
+    id: object::id(&list_hero),
+    seller: ctx.sender(),
+    price
+    };
+    
+    transfer::share_object(list_hero);
+    }
+    
+
+
 
 #### 6. **buy_hero** (`move/sources/marketplace.move`)
 
 ```move
-public fun buy_hero(list_hero: ListHero, coin: Coin<SUI>, ctx: &mut TxContext) {
+//public fun buy_hero(list_hero: ListHero, coin: Coin<SUI>, ctx: &mut TxContext) {
 
     // TODO: Destructure list_hero to get id, nft, price, and seller
         // Hints:
@@ -97,8 +181,26 @@ public fun buy_hero(list_hero: ListHero, coin: Coin<SUI>, ctx: &mut TxContext) {
     // TODO: Transfer hero NFT to buyer (ctx.sender())
     // TODO: Emit HeroBought event with transaction details (Don't forget to use object::uid_to_inner(&id) )
     // TODO: Delete the listing ID (object::delete(id))
-}
-```
+
+    public fun buy_hero(list_hero: ListHero, coin: Coin<SUI>, ctx: &mut TxContext) {
+    let ListHero { id, nft, price, seller } = list_hero;
+    assert!(coin::value(&coin) == price, EInvalidPayment);
+    transfer::public_transfer(coin, seller);
+    transfer::public_transfer(nft, ctx.sender());
+
+    event::emit HeroBought {
+    id: object::uid_to_inner(&id),,
+    buyer: ctx.sender(),
+    seller,
+    price,
+
+    object::delete(id);
+
+};
+
+
+    }
+
 
 #### 7. **delist** (Admin Only) (`move/sources/marketplace.move`)
 
@@ -112,7 +214,12 @@ public fun delist(_: &AdminCap, list_hero: ListHero) {
     // TODO:Transfer NFT back to original seller
     // TODO:Delete the listing ID (object::delete(id))
 }
-```
+public fun delist(_: &AdminCap, list_hero: ListHero) {
+    let ListHero { id, nft, price: _, seller } = list_hero;
+    transfer::public_transfer(nft, seller);
+    object::delete(id) 
+    }
+
 
 #### 8. **change_the_price** (Admin Only) (`move/sources/marketplace.move`)
 
@@ -124,8 +231,12 @@ public fun change_the_price(_: &AdminCap, list_hero: &mut ListHero, new_price: u
     // TODO: Update the listing price
         // Hints:
         // Access the price field of list_hero and update it
+  public fun change_the_price(_: &AdminCap, list_hero: &mut ListHero, new_price: u64) {
+  list_hero.price= new_price;
+
+  }
 }
-```
+
 
 # ⚠️ Warning! All tests needs to pass!
 
